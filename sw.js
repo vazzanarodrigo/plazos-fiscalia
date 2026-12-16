@@ -1,4 +1,4 @@
-const CACHE_NAME = "plazos-fiscalia-v1";
+const CACHE_NAME = "plazos-fiscalia-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
