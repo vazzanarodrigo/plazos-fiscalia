@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183f70">
+  <meta name="description" content="Calculadora local de plazos de investigación.">
+  <title>Plazos Fiscalía</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon-192.png">
+  <style>
+    :root { color-scheme: light; --navy:#183f70; --ink:#202b3c; --muted:#68778a; --line:#d5dce6; }
+    * { box-sizing:border-box }
+    body { margin:0; padding:20px; background:#f1f4f8; color:var(--ink); font-family:Arial,sans-serif; }
+    main { max-width:680px; margin:24px auto; padding:26px; background:#fff; border-radius:14px; box-shadow:0 5px 20px #00000012; }
+    h1 { margin:0 0 8px; color:#183153; font-size:25px }
+    .subtitle { color:var(--muted); margin:0 0 24px; line-height:1.5 }
+    label { display:block; font-weight:700; margin:20px 0 9px }
+    input[type=date] { width:100%; padding:13px; border:1px solid #ccd4df; border-radius:8px; font-size:16px; background:white; color:var(--ink) }
+    .options { display:flex; gap:12px }
+    .option { flex:1; min-height:76px; padding:13px 10px; border:2px solid var(--line); border-radius:9px; background:white; cursor:pointer; color:#33445c; font-size:15px; font-weight:700 }
+    .option small { display:inline-block; margin-top:5px; font-weight:400 }
+    .option.active { background:var(--navy); border-color:var(--navy); color:white }
+    button:focus-visible, input:focus-visible { outline:3px solid #82b5ef; outline-offset:2px }
+    .calculate { width:100%; margin-top:24px; padding:15px; background:var(--navy); color:white; border:0; border-radius:9px; font-size:16px; font-weight:700; cursor:pointer }
+    .result { display:none; margin-top:24px; padding:20px; background:#eef4fa; border-radius:10px; border-left:5px solid var(--navy) }
+    .result h2 { margin:0 0 12px; font-size:18px }
+    .deadline { font-size:27px; font-weight:700; color:var(--navy); margin:10px 0 16px; line-height:1.25 }
+    .detail { padding:10px 0; border-bottom:1px solid #d5dfe9; font-size:14px; line-height:1.45 }
+    .total { font-weight:700; margin-top:15px; line-height:1.5 }
+    .reset { width:100%; margin-top:12px; padding:12px; border:0; border-radius:8px; background:#e1e6ed; cursor:pointer }
+    .rules { margin-top:24px; padding:15px; background:#f7f8fa; border-radius:8px; color:#596779; font-size:13px; line-height:1.7 }
+    .privacy { margin-top:14px; color:#68778a; font-size:12px; line-height:1.5 }
+    @media(max-width:480px) { body{padding:12px} main{padding:20px;margin:10px auto} .options{flex-direction:column} .deadline{font-size:24px} }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Plazos Fiscalía</h1>
+  <p class="subtitle">Calculadora de plazos de investigación. Seleccioná la fecha de inicio y el tipo de investigación.</p>
+
+  <label for="fecha">1. Fecha de inicio del plazo</label>
+  <input type="date" id="fecha" autocomplete="off">
+
+  <label>2. Tipo de investigación</label>
+  <div class="options" role="group" aria-label="Tipo de investigación">
+    <button type="button" class="option active" id="preliminar" aria-pressed="true">
+      Investigación preliminar<br><small>6 meses</small>
+    </button>
+    <button type="button" class="option" id="preparatoria" aria-pressed="false">
+      Investigación preparatoria<br><small>4 meses</small>
+    </button>
+  </div>
+
+  <button type="button" class="calculate" id="calcular">CALCULAR VENCIMIENTO</button>
+
+  <section class="result" id="resultado" aria-live="polite">
+    <h2>Resultado del cómputo</h2>
+    <div id="tipo"></div>
+    <div class="deadline" id="vencimiento"></div>
+    <div class="detail" id="inicio"></div>
+    <div class="detail" id="plazo"></div>
+    <div class="detail" id="base"></div>
+    <div class="detail" id="feriaJulio"></div>
+    <div class="detail" id="feriaEnero"></div>
+    <div class="total" id="total"></div>
+  </section>
+
+  <button type="button" class="reset" id="limpiar">Limpiar cálculo</button>
+
+  <div class="rules">
+    <strong>Reglas configuradas:</strong><br>
+    Investigación preliminar: 6 meses.<br>
+    Investigación preparatoria: 4 meses.<br>
+    Si el período original comprende julio, se adicionan 12 días corridos.<br>
+    Si el período original comprende enero, se adicionan 30 días corridos.<br>
+    Si comprende ambos meses, se adicionan 42 días corridos.
+  </div>
+  <p class="privacy">Los cálculos se realizan en este dispositivo. La aplicación no envía las fechas a ningún servidor. Verificá el cómputo con las reglas procesales y los criterios vigentes de tu jurisdicción.</p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  let tipoInvestigacion = "preliminar";
+  const $ = id => document.getElementById(id);
+
+  function seleccionar(tipo) {
+    tipoInvestigacion = tipo;
+    $("preliminar").classList.toggle("active", tipo === "preliminar");
+    $("preparatoria").classList.toggle("active", tipo === "preparatoria");
+    $("preliminar").setAttribute("aria-pressed", String(tipo === "preliminar"));
+    $("preparatoria").setAttribute("aria-pressed", String(tipo === "preparatoria"));
+    $("resultado").style.display = "none";
+  }
+
+  // Suma meses de fecha a fecha. Si el día no existe en el mes destino,
+  // utiliza el último día de ese mes (por ejemplo, 31 de enero + 1 mes = 28/29 de febrero).
+  function sumarMeses(fecha, meses) {
+    const anioDestino = fecha.getFullYear() + Math.floor((fecha.getMonth() + meses) / 12);
+    const mesDestino = (fecha.getMonth() + meses) % 12;
+    const ultimoDia = new Date(anioDestino, mesDestino + 1, 0).getDate();
+    return new Date(anioDestino, mesDestino, Math.min(fecha.getDate(), ultimoDia));
+  }
+
+  function sumarDias(fecha, dias) {
+    const resultado = new Date(fecha);
+    resultado.setDate(resultado.getDate() + dias);
+    return resultado;
+  }
+
+  // Comprueba los meses calendario tocados por el período desde la fecha inicial
+  // hasta el vencimiento base, ambos inclusive.
+  function incluyeMes(inicio, fin, mesBuscado) {
+    let actual = new Date(inicio.getFullYear(), inicio.getMonth(), 1);
+    const ultimo = new Date(fin.getFullYear(), fin.getMonth(), 1);
+    while (actual <= ultimo) {
+      if (actual.getMonth() === mesBuscado) return true;
+      actual = new Date(actual.getFullYear(), actual.getMonth() + 1, 1);
+    }
+    return false;
+  }
+
+  function formato(fecha) {
+    return fecha.toLocaleDateString("es-AR", {
+      day: "2-digit", month: "long", year: "numeric"
+    });
+  }
+
+  function calcular() {
+    const valor = $("fecha").value;
+    if (!valor) {
+      alert("Seleccioná una fecha de inicio.");
+      $("fecha").focus();
+      return;
+    }
+    const [anio, mes, dia] = valor.split("-").map(Number);
+    const inicio = new Date(anio, mes - 1, dia);
+    const meses = tipoInvestigacion === "preliminar" ? 6 : 4;
+    const vencimientoBase = sumarMeses(inicio, meses);
+
+    const julio = incluyeMes(inicio, vencimientoBase, 6);
+    const enero = incluyeMes(inicio, vencimientoBase, 0);
+    const diasJulio = julio ? 12 : 0;
+    const diasEnero = enero ? 30 : 0;
+    const adicionales = diasJulio + diasEnero;
+    const vencimientoFinal = sumarDias(vencimientoBase, adicionales);
+
+    $("tipo").innerHTML = "<strong>Tipo:</strong> " +
+      (tipoInvestigacion === "preliminar" ? "Investigación preliminar" : "Investigación preparatoria");
+    $("vencimiento").textContent = formato(vencimientoFinal);
+    $("inicio").innerHTML = "<strong>Fecha de inicio:</strong> " + formato(inicio);
+    $("plazo").innerHTML = "<strong>Plazo legal:</strong> " + meses + " meses";
+    $("base").innerHTML = "<strong>Vencimiento inicial:</strong> " + formato(vencimientoBase);
+    $("feriaJulio").innerHTML = "<strong>Feria de julio:</strong> " +
+      (julio ? "+12 días corridos" : "No corresponde adicionar días");
+    $("feriaEnero").innerHTML = "<strong>Feria de enero:</strong> " +
+      (enero ? "+30 días corridos" : "No corresponde adicionar días");
+    $("total").innerHTML = "Días adicionales: " + adicionales +
+      "<br>Vencimiento definitivo: " + formato(vencimientoFinal);
+    $("resultado").style.display = "block";
+  }
+
+  function limpiar() {
+    $("fecha").value = "";
+    $("resultado").style.display = "none";
+    seleccionar("preliminar");
+  }
+
+  $("preliminar").addEventListener("click", () => seleccionar("preliminar"));
+  $("preparatoria").addEventListener("click", () => seleccionar("preparatoria"));
+  $("calcular").addEventListener("click", calcular);
+  $("limpiar").addEventListener("click", limpiar);
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(err => {
+        console.error("No se pudo registrar el service worker:", err);
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+PLAZOS FISCALIA - PAQUETE PWA
+
+ARCHIVOS
+- index.html: calculadora.
+- manifest.json: datos de instalación PWA.
+- sw.js: caché para uso sin conexión.
+- icons/: iconos de la aplicación.
+
+PUBLICACIÓN EN GITHUB PAGES
+1. En GitHub, creá un repositorio llamado plazos-fiscalia.
+2. En el repositorio, entrá a Add file > Upload files.
+3. Subí el CONTENIDO de esta carpeta (index.html, manifest.json, sw.js y la carpeta icons).
+   Importante: index.html debe quedar en la raíz del repositorio, no dentro de otra carpeta.
+4. Hacé clic en Commit changes.
+5. Entrá en Settings > Pages.
+6. En Build and deployment, elegí Deploy from a branch.
+7. Seleccioná la rama main y la carpeta /(root). Guardá.
+8. Esperá a que GitHub Pages publique el sitio. La dirección tendrá este formato:
+   https://TU-USUARIO.github.io/plazos-fiscalia/
+9. Abrí esa dirección en Chrome Android. En el menú, elegí Instalar aplicación o Agregar a pantalla principal.
+
+PRUEBA
+- Investigación preliminar: 6 meses.
+- Investigación preparatoria: 4 meses.
+- El sistema identifica si el período original desde la fecha inicial hasta el vencimiento base toca enero y/o julio.
+- Suma 30 días por enero y 12 días por julio.
+- Si toca ambos meses, suma 42 días.
+
+NOTA IMPORTANTE
+La lógica reproduce el criterio indicado en la conversación. Antes de usarla para controlar vencimientos reales, verificá el cómputo con la normativa y los criterios vigentes aplicables. El programa considera incluido un mes calendario cuando el intervalo desde la fecha inicial hasta el vencimiento base toca ese mes. No incorpora feriados, suspensiones particulares, prórrogas ni otras incidencias.
